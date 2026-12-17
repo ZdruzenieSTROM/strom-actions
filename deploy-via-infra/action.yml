@@ -35,11 +35,11 @@ runs:
         path: strom-infra
         token: ${{ steps.infra-token.outputs.token }}
     - name: Update the image pin
-      shell: bash
+      shell: sh
       working-directory: strom-infra
       env:
         COMPONENT: ${{ inputs.component }}
-      run: bash "$GITHUB_ACTION_PATH/update-pin.sh" "$COMPONENT" "sha-$GITHUB_SHA"
+      run: sh scripts/update-pin.sh "$COMPONENT" "sha-$GITHUB_SHA"
     - name: Dispatch the infrastructure deployment
       id: dispatch
       shell: bash
