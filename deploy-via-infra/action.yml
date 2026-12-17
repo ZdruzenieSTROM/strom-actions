@@ -47,20 +47,14 @@ runs:
         COMPONENT: ${{ inputs.component }}
         GH_TOKEN: ${{ steps.infra-token.outputs.token }}
       run: |
-        dispatch=$(gh api --method POST \
-          -H 'X-GitHub-Api-Version: 2026-03-10' \
-          -f ref=master \
-          --jq '[.workflow_run_id, .html_url] | @tsv' \
-          "repos/ZdruzenieSTROM/strom-infra/actions/workflows/deploy-${COMPONENT}.yml/dispatches")
-        IFS=$'\t' read -r run_id run_url <<< "$dispatch"
-        if [[ ! $run_id =~ ^[0-9]+$ || -z $run_url ]]; then
-          printf 'GitHub did not return a deployment run ID and URL.\n' >&2
+        run_url=$(gh workflow run "deploy-${COMPONENT}.yml" --repo ZdruzenieSTROM/strom-infra --ref master)
+        if [[ ! $run_url =~ ^https://github\.com/[^/]+/[^/]+/actions/runs/([0-9]+)$ ]]; then
+          printf 'GitHub CLI did not return a deployment run URL.\n' >&2
           exit 1
         fi
 
-        printf 'Deployment run: %s\n' "$run_url"
-        printf 'run-id=%s\nrun-url=%s\n' "$run_id" "$run_url" >> "$GITHUB_OUTPUT"
-        printf '[Infrastructure deployment](%s)\n' "$run_url" >> "$GITHUB_STEP_SUMMARY"
+        printf 'run-id=%s\nrun-url=%s\n' "${BASH_REMATCH[1]}" "$run_url" >> "$GITHUB_OUTPUT"
+        printf '[Infrastructure deployment](%s)\n' "$run_url" | tee -a "$GITHUB_STEP_SUMMARY"
     - name: Wait for the infrastructure deployment
       shell: bash
       env:

@@ -2,6 +2,8 @@
 
 `deploy-via-infra` updates the component's `IMAGE_VERSION` on `strom-infra`'s `master` and dispatches `deploy-<component>.yml`. The source run links to the deployment in its job summary and exposes the URL as `run-url`. The action waits for that exact run with GitHub CLI and succeeds only when its conclusion is `success`. Use the organization's `strom-infra-deploy` GitHub App client ID and private key. The app needs Contents and Actions write on `strom-infra` to update the pin, dispatch the workflow, and read its status.
 
+Use GitHub CLI 2.87.0 or later so `gh workflow run` returns the dispatched run's URL. [GitHub CLI run details](https://github.blog/changelog/2026-02-19-workflow-dispatch-api-now-returns-run-ids/)
+
 Use Docker GitHub Builder to publish `sha-<full-source-commit-sha>` to GHCR in the source repository. Keep `needs: build` on the deployment job so that every image, including a build matrix, is published before deployment. Restrict deployment to the source repository's release branch and pin workflow and action references to full commit SHAs. Set the deployment job timeout to 55 minutes to allow for time spent queued and running in infra within the GitHub App token's one-hour lifetime. If the source job times out, use its link to check the infra run. [Docker GitHub Builder](https://docs.docker.com/build/ci/github-actions/build-workflow/)
 
 ```yaml
