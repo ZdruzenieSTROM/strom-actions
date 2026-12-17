@@ -2,7 +2,7 @@
 
 `deploy-via-infra` updates the component's `IMAGE_VERSION` on `strom-infra`'s `master` and dispatches `deploy-<component>.yml`. The source run links to the deployment in its job summary and exposes the URL as `run-url`. The action waits for that exact run with GitHub CLI and succeeds only when its conclusion is `success`. Use the organization's `strom-infra-deploy` GitHub App client ID and private key. The app needs Contents and Actions write on `strom-infra` to update the pin, dispatch the workflow, and read its status.
 
-Land `scripts/update-pin.sh` on infra's `master` before migrating source workflows to this action. The script runs from the infra checkout and uses its existing version-file helper.
+The action runs its pin script from the infra checkout and uses infra's `scripts/bump-version.sh` to edit the version file. Git rejects the push if another commit advances `master` before the pin is pushed. The source run then stops before dispatch.
 
 Use GitHub CLI 2.87.0 or later so `gh workflow run` returns the dispatched run's URL. [GitHub CLI run details](https://github.blog/changelog/2026-02-19-workflow-dispatch-api-now-returns-run-ids/)
 

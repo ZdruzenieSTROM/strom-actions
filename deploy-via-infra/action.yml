@@ -39,7 +39,7 @@ runs:
       working-directory: strom-infra
       env:
         COMPONENT: ${{ inputs.component }}
-      run: sh scripts/update-pin.sh "$COMPONENT" "sha-$GITHUB_SHA"
+      run: sh "$GITHUB_ACTION_PATH/update-pin.sh" "$COMPONENT" "sha-$GITHUB_SHA"
     - name: Dispatch the infrastructure deployment
       id: dispatch
       shell: bash
