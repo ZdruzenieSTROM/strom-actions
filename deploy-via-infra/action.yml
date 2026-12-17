@@ -62,13 +62,9 @@ runs:
         RUN_ID: ${{ steps.dispatch.outputs.run-id }}
       run: |
         repo=ZdruzenieSTROM/strom-infra
-        attempts=0
         # Keep job details in the linked infrastructure run.
-        until gh run watch "$RUN_ID" --repo "$repo" --interval 15 > /dev/null &&
-          conclusion=$(gh run view "$RUN_ID" --repo "$repo" --json conclusion --jq '.conclusion'); do
-          (( ++attempts < 3 )) || exit 1
-          sleep 5
-        done
+        gh run watch "$RUN_ID" --repo "$repo" --interval 15 > /dev/null
 
+        conclusion=$(gh run view "$RUN_ID" --repo "$repo" --json conclusion --jq '.conclusion')
         printf 'Infrastructure deployment finished with %s.\n' "$conclusion"
         [[ $conclusion == success ]]
