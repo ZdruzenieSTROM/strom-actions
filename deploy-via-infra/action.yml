@@ -1,0 +1,80 @@
+name: Deploy via strom-infra
+description: Pin the source revision in strom-infra and wait for its deployment result
+inputs:
+  component:
+    description: Infrastructure component directory and deploy workflow suffix
+    required: true
+  app-client-id:
+    description: Client ID for the strom-infra-deploy GitHub App
+    required: true
+  app-private-key:
+    description: Private key for the strom-infra-deploy GitHub App
+    required: true
+outputs:
+  run-url:
+    description: URL of the dispatched deployment run
+    value: ${{ steps.dispatch.outputs.run-url }}
+runs:
+  using: composite
+  steps:
+    - name: Create a short-lived infrastructure token
+      id: infra-token
+      uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+      with:
+        client-id: ${{ inputs.app-client-id }}
+        private-key: ${{ inputs.app-private-key }}
+        owner: ZdruzenieSTROM
+        repositories: strom-infra
+        permission-contents: write
+        permission-actions: write
+    - name: Check out infrastructure
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        repository: ZdruzenieSTROM/strom-infra
+        ref: master
+        path: strom-infra
+        token: ${{ steps.infra-token.outputs.token }}
+    - name: Update the image pin
+      shell: bash
+      working-directory: strom-infra
+      env:
+        COMPONENT: ${{ inputs.component }}
+      run: bash "$GITHUB_ACTION_PATH/update-pin.sh" "$COMPONENT" "sha-$GITHUB_SHA"
+    - name: Dispatch the infrastructure deployment
+      id: dispatch
+      shell: bash
+      env:
+        COMPONENT: ${{ inputs.component }}
+        GH_TOKEN: ${{ steps.infra-token.outputs.token }}
+      run: |
+        dispatch=$(gh api --method POST \
+          -H 'X-GitHub-Api-Version: 2026-03-10' \
+          -f ref=master \
+          --jq '[.workflow_run_id, .html_url] | @tsv' \
+          "repos/ZdruzenieSTROM/strom-infra/actions/workflows/deploy-${COMPONENT}.yml/dispatches")
+        IFS=$'\t' read -r run_id run_url <<< "$dispatch"
+        if [[ ! $run_id =~ ^[0-9]+$ || -z $run_url ]]; then
+          printf 'GitHub did not return a deployment run ID and URL.\n' >&2
+          exit 1
+        fi
+
+        printf 'Deployment run: %s\n' "$run_url"
+        printf 'run-id=%s\nrun-url=%s\n' "$run_id" "$run_url" >> "$GITHUB_OUTPUT"
+        printf '[Infrastructure deployment](%s)\n' "$run_url" >> "$GITHUB_STEP_SUMMARY"
+    - name: Wait for the infrastructure deployment
+      shell: bash
+      env:
+        GH_TOKEN: ${{ steps.infra-token.outputs.token }}
+        RUN_ID: ${{ steps.dispatch.outputs.run-id }}
+      run: |
+        repo=ZdruzenieSTROM/strom-infra
+        attempts=0
+        # Keep job details in the linked infrastructure run.
+        until gh run watch "$RUN_ID" --repo "$repo" --interval 15 > /dev/null &&
+          conclusion=$(gh run view "$RUN_ID" --repo "$repo" --json conclusion --jq '.conclusion'); do
+          (( ++attempts < 3 )) || exit 1
+          sleep 5
+        done
+
+        printf 'Infrastructure deployment finished with %s.\n' "$conclusion"
+        [[ $conclusion == success ]]
